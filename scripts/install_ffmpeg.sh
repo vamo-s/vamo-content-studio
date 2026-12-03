@@ -5,13 +5,13 @@
 set -uo pipefail
 DEBS="${DEBS:-$HOME/ffdebs}"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
-ok() { command -v ffmpeg >/dev/null && ffmpeg -hide_banner -filters 2>/dev/null | grep -q " ass "; }
+ok() { command -v ffmpeg >/dev/null && ffmpeg -hide_banner -filters 2>&1 | grep -qw ass; }
 if ok; then ffmpeg -version | head -1; exit 0; fi
 # man-db reindexa en cada instalación y puede tardar minutos: se desactiva.
 sudo rm -f /var/lib/man-db/auto-update
 if ls "$DEBS"/*.deb >/dev/null 2>&1; then
   echo "Instalando desde caché ($(ls "$DEBS"/*.deb | wc -l) paquetes)"
-  sudo -E timeout 300 apt-get install -y -q --no-install-recommends --no-download "$DEBS"/*.deb >/dev/null 2>&1 && ok && { ffmpeg -version | head -1; exit 0; }
+  sudo -E timeout 300 apt-get install -y -q --no-install-recommends --no-download "$DEBS"/*.deb 2>&1 | tail -15 && ok && { ffmpeg -version | head -1; exit 0; }
   echo "La caché no sirvió para esta imagen; se descarga de nuevo"
   rm -rf "$DEBS"
 fi
@@ -22,7 +22,7 @@ for i in 1 2 3; do
   echo "Descarga, intento $i"
   if sudo -E timeout 420 apt-get "${APT[@]}" install -y -q --no-install-recommends --download-only ffmpeg; then
     sudo chown -R "$USER" "$DEBS"; rm -f "$DEBS"/lock; rm -rf "$DEBS"/partial
-    if sudo -E timeout 300 apt-get install -y -q --no-install-recommends --no-download "$DEBS"/*.deb >/dev/null 2>&1 && ok; then
+    if sudo -E timeout 300 apt-get install -y -q --no-install-recommends --no-download "$DEBS"/*.deb 2>&1 | tail -15 && ok; then
       ffmpeg -version | head -1; exit 0
     fi
   fi
