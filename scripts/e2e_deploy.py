@@ -6,7 +6,6 @@ Uso: python scripts/e2e_deploy.py https://...workers.dev
 """
 import json
 import os
-import subprocess
 import sys
 import time
 import urllib.error
@@ -26,6 +25,32 @@ def call(method, path, body=None, headers=None, raw=False):
             return r.status, dict(r.headers), (data if raw else json.loads(data or b"{}"))
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers), (e.read() if raw else json.loads(e.read() or b"{}"))
+
+
+def mp4_info(b):
+    """Lee ancho/alto del track de video (tkhd) y los códecs (stsd) sin ffprobe."""
+    import struct
+    dims, codecs = [], b""
+    def walk(off, end):
+        nonlocal codecs
+        while off + 8 <= end:
+            size, typ = struct.unpack(">I4s", b[off:off + 8])
+            hdr = 8
+            if size == 1:
+                size = struct.unpack(">Q", b[off + 8:off + 16])[0]; hdr = 16
+            if size < hdr:
+                break
+            if typ in (b"moov", b"trak", b"mdia", b"minf", b"stbl"):
+                walk(off + hdr, off + size)
+            elif typ == b"tkhd":
+                w, h = struct.unpack(">II", b[off + size - 8:off + size])
+                dims.append((w >> 16, h >> 16))
+            elif typ == b"stsd":
+                codecs += b[off + hdr + 12:off + hdr + 16]
+            off += size
+    walk(0, len(b))
+    w, h = max(dims) if dims else (0, 0)
+    return w, h, codecs
 
 
 def step(msg):
@@ -83,10 +108,7 @@ st, h, data = call("GET", f"/api/jobs/{job['id']}/video?dl=1", raw=True)
 print(st, h.get("Content-Disposition"), len(data), "bytes")
 assert st == 200 and "attachment" in (h.get("Content-Disposition") or "") and len(data) > 100_000
 open("e2e.mp4", "wb").write(data)
-out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height:format=duration",
-                      "-of", "json", "e2e.mp4"], capture_output=True, text=True, check=True).stdout
-print(out)
-info = json.loads(out)
-v = next(s for s in info["streams"] if s["codec_name"] == "h264")
-assert (v["width"], v["height"]) == (1080, 1920)
+w, hh, codecs = mp4_info(data)
+print("MP4:", w, "x", hh, codecs)
+assert (w, hh) == (1080, 1920) and b"avc1" in codecs and b"mp4a" in codecs
 print(f"\nE2E OK en {time.time() - t:.0f}s — {script['title']}")
