@@ -402,6 +402,8 @@ export default {
           await putJobs(env, jobs); return json({ job });
         }
         if (!m[3] && req.method === 'DELETE') { await putJobs(env, jobs.filter(j => j.id !== job.id)); return json({ ok: true }); }
+        // KV puede devolver una copia vieja por unos segundos: si falta el archivo, se consulta GitHub.
+        if (job.status !== 'done' && await refreshJob(env, job)) await putJobs(env, jobs);
         const dl = url.searchParams.get('dl') === '1';
         const slug = job.title.normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) || 'video';
         if (m[3] === 'video') return streamAsset(req, env, job.video, `${slug}.mp4`, dl);
