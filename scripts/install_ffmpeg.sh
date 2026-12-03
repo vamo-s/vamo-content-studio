@@ -1,17 +1,31 @@
 #!/usr/bin/env bash
-# FFmpeg (con libass) desde los repositorios oficiales de Ubuntu.
-# 1) intenta instalar con el índice que ya trae el runner;
-# 2) si falla, actualiza SOLO las fuentes oficiales de Ubuntu (los repos de terceros
-#    del runner son los que suelen colgar apt-get update), con tiempo límite.
+# FFmpeg (con libass) desde los paquetes OFICIALES de Ubuntu.
+# Los .deb se guardan en $DEBS (caché de GitHub Actions): con caché, se instala sin red.
+# Sin caché, se descargan del mirror con tiempo límite y reintentos.
 set -uo pipefail
+DEBS="${DEBS:-$HOME/ffdebs}"
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
 ok() { command -v ffmpeg >/dev/null && ffmpeg -hide_banner -filters 2>/dev/null | grep -q " ass "; }
 if ok; then ffmpeg -version | head -1; exit 0; fi
-APT=(-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
-inst() { sudo timeout 300 env DEBIAN_FRONTEND=noninteractive apt-get "${APT[@]}" install -y -q --no-install-recommends ffmpeg >/dev/null 2>&1; }
+# man-db reindexa en cada instalación y puede tardar minutos: se desactiva.
+sudo rm -f /var/lib/man-db/auto-update
+if ls "$DEBS"/*.deb >/dev/null 2>&1; then
+  echo "Instalando desde caché ($(ls "$DEBS"/*.deb | wc -l) paquetes)"
+  sudo -E timeout 300 apt-get install -y -q --no-install-recommends --no-download "$DEBS"/*.deb >/dev/null 2>&1 && ok && { ffmpeg -version | head -1; exit 0; }
+  echo "La caché no sirvió para esta imagen; se descarga de nuevo"
+  rm -rf "$DEBS"
+fi
+mkdir -p "$DEBS"
+APT=(-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::archives="$DEBS")
 SRC=/etc/apt/sources.list.d/ubuntu.sources; [ -f "$SRC" ] || SRC=/etc/apt/sources.list
 for i in 1 2 3; do
-  echo "Intento $i"
-  if inst && ok; then ffmpeg -version | head -1; exit 0; fi
-  sudo timeout 180 apt-get "${APT[@]}" -o Dir::Etc::sourcelist="$SRC" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 update -q >/dev/null 2>&1 || echo "update falló o venció"
+  echo "Descarga, intento $i"
+  if sudo -E timeout 420 apt-get "${APT[@]}" install -y -q --no-install-recommends --download-only ffmpeg; then
+    sudo chown -R "$USER" "$DEBS"; rm -f "$DEBS"/lock; rm -rf "$DEBS"/partial
+    if sudo -E timeout 300 apt-get install -y -q --no-install-recommends --no-download "$DEBS"/*.deb >/dev/null 2>&1 && ok; then
+      ffmpeg -version | head -1; exit 0
+    fi
+  fi
+  sudo timeout 180 apt-get -o Acquire::Retries=3 -o Dir::Etc::sourcelist="$SRC" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 update -q || true
 done
 echo "::error::No se pudo instalar ffmpeg"; exit 1

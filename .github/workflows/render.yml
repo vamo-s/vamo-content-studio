@@ -47,9 +47,23 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Caché de FFmpeg (paquetes oficiales de Ubuntu)
+        id: ffcache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/ffdebs
+          key: ffmpeg-debs-${{ runner.os }}-${{ runner.arch }}-v1
+
       - name: FFmpeg
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: bash scripts/install_ffmpeg.sh
+
+      - name: Guardar caché de FFmpeg
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/ffdebs
+          key: ffmpeg-debs-${{ runner.os }}-${{ runner.arch }}-v1
 
       - name: Dependencias Python
         run: pip install -r requirements.txt
