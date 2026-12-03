@@ -70,7 +70,7 @@ jobs:
           RENDER_GH_TOKEN: ${{ secrets.RENDER_GH_TOKEN }}
           APP_SETUP_CODE: ${{ secrets.APP_SETUP_CODE }}
         run: |
-          CI_KEY=$(openssl rand -hex 32)
+          export CI_KEY=$(openssl rand -hex 32)
           echo "::add-mask::$CI_KEY"
           echo "CI_KEY=$CI_KEY" >> "$GITHUB_ENV"
           umask 077
