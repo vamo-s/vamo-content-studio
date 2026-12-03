@@ -63,7 +63,11 @@ for i in range(10):  # el despliegue tarda unos segundos en propagarse
         break
     time.sleep(3)
 step("Salud")
-st, _, d = call("GET", "/api/health?deep=1")
+for i in range(20):  # los secretos recién cargados tardan unos segundos en propagarse
+    st, _, d = call("GET", "/api/health?deep=1")
+    if "kv" in d:
+        break
+    time.sleep(5)
 print(st, d)
 assert st == 200 and d.get("kv") and d.get("ai") and d.get("ghToken") and d.get("ghWorkflow") == 200, "Configuración incompleta"
 
