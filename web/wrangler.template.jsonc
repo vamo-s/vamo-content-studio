@@ -1,0 +1,13 @@
+{
+  // Generado por el workflow de despliegue: __KV_ID__ y __VERSION__ se reemplazan.
+  "name": "vamo-content-studio",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "kv_namespaces": [{ "binding": "KV", "id": "__KV_ID__" }],
+  "ai": { "binding": "AI" },
+  "vars": { "GH_REPO": "vamo-s/vamo-content-studio", "GH_REF": "main", "VERSION": "__VERSION__" },
+  "observability": { "enabled": true }
+}

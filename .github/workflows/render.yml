@@ -1,4 +1,5 @@
 name: Render de video
+run-name: ${{ inputs.job && format('job {0}', inputs.job) || github.event.issue.title || 'render manual' }}
 
 # Un issue con la etiqueta "render", abierto por el dueño del repo, dispara el
 # render. El guion viaja en el cuerpo del issue (bloque ```json). Sin tokens
@@ -14,13 +15,19 @@ on:
       script:
         description: "Ruta a un guion JSON del repo (ej. examples/demo.json)"
         required: false
+      job:
+        description: "ID de trabajo (lo envía la app)"
+        required: false
+      script_json:
+        description: "Guion en JSON (lo envía la app)"
+        required: false
 
 permissions:
   contents: write
   issues: write
 
 concurrency:
-  group: render-${{ github.event.issue.number || github.run_id }}
+  group: render-${{ github.event.issue.number || inputs.job || github.run_id }}
 
 jobs:
   render:
@@ -64,8 +71,12 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body }}
           TOPIC: ${{ github.event.inputs.topic }}
           SCRIPT: ${{ github.event.inputs.script }}
+          SCRIPT_JSON: ${{ github.event.inputs.script_json }}
         run: |
-          if [ -n "$SCRIPT" ]; then
+          if [ -n "$SCRIPT_JSON" ]; then
+            printf '%s' "$SCRIPT_JSON" > guion_app.json
+            python -m studio.render --script guion_app.json --out out | tee result.log
+          elif [ -n "$SCRIPT" ]; then
             python -m studio.render --script "$SCRIPT" --out out | tee result.log
           elif [ -n "$TOPIC" ]; then
             python -m studio.render --topic "$TOPIC" --out out | tee result.log
@@ -83,13 +94,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DIR: ${{ steps.render.outputs.dir }}
           SLUG: ${{ steps.render.outputs.slug }}
+          JOB: ${{ github.event.inputs.job }}
         run: |
+          if [ -n "$JOB" ]; then
+            [[ "$JOB" =~ ^[A-Za-z0-9_-]{8,40}$ ]] || { echo "job inválido"; exit 1; }
+            TAG="job-$JOB"
+          else
+            TAG="video-$SLUG"
+          fi
           title=$(python -c "import json;print(json.load(open('$DIR/metadata.json'))['title'])")
           python scripts/release_notes.py "$DIR/metadata.json" > notes.md
-          gh release create "video-$SLUG" "$DIR/video.mp4" "$DIR/portada.jpg" "$DIR/subtitulos.srt" "$DIR/metadata.json" \
+          gh release create "$TAG" "$DIR/video.mp4" "$DIR/portada.jpg" "$DIR/subtitulos.srt" "$DIR/metadata.json" \
             --title "$title" --notes-file notes.md
-          echo "url=https://github.com/${GITHUB_REPOSITORY}/releases/download/video-$SLUG/video.mp4" >> "$GITHUB_OUTPUT"
-          echo "page=https://github.com/${GITHUB_REPOSITORY}/releases/tag/video-$SLUG" >> "$GITHUB_OUTPUT"
+          echo "url=https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/video.mp4" >> "$GITHUB_OUTPUT"
+          echo "page=https://github.com/${GITHUB_REPOSITORY}/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Avisar en el issue
         if: github.event_name == 'issues'

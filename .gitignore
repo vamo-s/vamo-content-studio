@@ -3,3 +3,7 @@ out/
 __pycache__/
 *.pyc
 app/demo.mp4
+web/node_modules/
+web/dist/
+web/wrangler.jsonc
+web/.wrangler/

@@ -1,0 +1,103 @@
+name: Desplegar app
+
+# Despliega la PWA + API en Cloudflare Workers y la prueba de punta a punta
+# (guion con IA real -> render real -> descarga). Los secretos viven en
+# GitHub Actions y en Cloudflare; nunca en el código ni en el navegador.
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "scripts/cf_setup.py", "scripts/e2e_deploy.py", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: "Correr la prueba completa (genera un video real)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Verificar autorizaciones configuradas
+        env:
+          A: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          B: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          C: ${{ secrets.RENDER_GH_TOKEN != '' }}
+          D: ${{ secrets.APP_SETUP_CODE != '' }}
+        run: |
+          missing=""
+          [ "$A" = true ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ "$B" = true ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ "$C" = true ] || missing="$missing RENDER_GH_TOKEN"
+          [ "$D" = true ] || missing="$missing APP_SETUP_CODE"
+          if [ -n "$missing" ]; then echo "::error::Faltan secretos:$missing"; exit 1; fi
+          echo "Autorizaciones presentes."
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Dependencias
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
+      - name: Preparar Cloudflare (subdominio, KV, config)
+        id: cf
+        run: python3 scripts/cf_setup.py
+
+      - name: Desplegar Worker
+        working-directory: web
+        run: npx wrangler deploy
+
+      - name: Cargar secretos en el Worker
+        working-directory: web
+        env:
+          RENDER_GH_TOKEN: ${{ secrets.RENDER_GH_TOKEN }}
+          APP_SETUP_CODE: ${{ secrets.APP_SETUP_CODE }}
+        run: |
+          CI_KEY=$(openssl rand -hex 32)
+          echo "::add-mask::$CI_KEY"
+          echo "CI_KEY=$CI_KEY" >> "$GITHUB_ENV"
+          umask 077
+          python3 -c 'import json,os;json.dump({"GH_TOKEN":os.environ["RENDER_GH_TOKEN"],"SETUP_CODE":os.environ["APP_SETUP_CODE"],"CI_KEY":os.environ["CI_KEY"]},open("/tmp/s.json","w"))'
+          npx wrangler secret bulk /tmp/s.json
+          rm -f /tmp/s.json
+
+      - uses: actions/setup-python@v5
+        if: github.event_name == 'push' || inputs.e2e
+        with:
+          python-version: "3.12"
+
+      - name: Prueba de punta a punta (IA real + render real + descarga)
+        if: github.event_name == 'push' || inputs.e2e
+        run: |
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          python3 scripts/e2e_deploy.py "${{ steps.cf.outputs.url }}"
+
+      - name: Rotar la llave de prueba
+        if: always() && env.CI_KEY != ''
+        working-directory: web
+        run: |
+          NEW=$(openssl rand -hex 32); echo "::add-mask::$NEW"
+          printf '%s' "$NEW" | npx wrangler secret put CI_KEY
+
+      - name: URL de la app
+        if: success()
+        run: |
+          echo "::notice title=URL de la app::${{ steps.cf.outputs.url }}"
+          echo "### App desplegada: ${{ steps.cf.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"

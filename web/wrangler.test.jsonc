@@ -1,0 +1,10 @@
+{
+  "name": "vamo-content-studio-test",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "kv_namespaces": [{ "binding": "KV", "id": "test" }],
+  "vars": { "GH_REPO": "vamo-s/vamo-content-studio", "GH_API": "http://127.0.0.1:9911", "AI_MOCK": "1", "VERSION": "test",
+            "SETUP_CODE": "codigo-de-prueba-123", "GH_TOKEN": "fake" }
+}

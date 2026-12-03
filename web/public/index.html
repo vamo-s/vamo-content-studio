@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1f22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VAMO Studio">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+<title>VAMO Content Studio</title>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="slate">VAMO</span> Content Studio</div>
+  <button id="bLogout" class="ghost small" hidden>Salir</button>
+</header>
+
+<!-- ACCESO -->
+<section id="vLogin" class="view">
+  <div class="hero">
+    <h1>Tu estudio de videos verticales</h1>
+    <p>Temática → guion con IA → voz, subtítulos y video 1080×1920 listo para descargar.</p>
+  </div>
+  <div class="card" id="loginBox" hidden>
+    <h2>Entrar</h2>
+    <p class="muted">Usá Face ID o Touch ID. No hay contraseñas.</p>
+    <button id="bLogin" class="wide">Entrar con passkey</button>
+  </div>
+  <div class="card" id="setupBox" hidden>
+    <h2>Configurar acceso (una sola vez)</h2>
+    <label for="setupCode">Código de configuración</label>
+    <input id="setupCode" autocomplete="one-time-code" autocapitalize="off" spellcheck="false">
+    <label for="devName">Nombre de este dispositivo</label>
+    <input id="devName" value="iPhone de Juan">
+    <button id="bSetup" class="wide">Crear passkey con Face ID</button>
+    <p class="note">El código solo sirve para registrar el primer dispositivo. Después se desactiva.</p>
+  </div>
+  <p class="status" id="sLogin" role="status"></p>
+</section>
+
+<!-- CREAR -->
+<section id="vCrear" class="view" hidden>
+  <div class="card">
+    <h2>1. Temática</h2>
+    <label for="topic">¿Sobre qué es el video?</label>
+    <input id="topic" placeholder="Ej: errores al armar un home office" autocomplete="off">
+    <div class="row">
+      <div><label for="tone">Tono</label><select id="tone"><option>cercano y práctico</option><option>enérgico</option><option>educativo</option><option>con humor suave</option></select></div>
+      <div><label for="secs">Duración</label><select id="secs"><option value="30">~30 s</option><option value="45" selected>~45 s</option><option value="60">~60 s</option></select></div>
+    </div>
+    <div class="row"><button id="bScript">Escribir guion con IA</button><button id="bIdeas" class="ghost">Ver ángulos</button></div>
+    <div id="ideas" class="ideas"></div>
+    <p class="status" id="s1" role="status"></p>
+  </div>
+
+  <div class="card" id="edit" hidden>
+    <h2>2. Guion</h2>
+    <p class="note" id="srcNote"></p>
+    <label for="title">Título</label><input id="title" maxlength="100">
+    <div id="scenes"></div>
+    <button id="bAdd" class="ghost small">+ Escena</button>
+    <label for="desc">Descripción para publicar</label><textarea id="desc" rows="3"></textarea>
+    <label for="tags">Hashtags</label><input id="tags">
+    <button id="bRender" class="wide">Generar video</button>
+    <p class="status" id="s2" role="status"></p>
+  </div>
+
+  <div class="card" id="progress" hidden>
+    <h2>3. Video</h2>
+    <div class="steps" id="steps">
+      <div data-s="queued">En cola</div><div data-s="rendering">Narrando y componiendo</div><div data-s="done">Listo</div>
+    </div>
+    <p class="muted" id="pMsg">Tarda unos 2 minutos. Podés cerrar la app: el video queda en Videos.</p>
+    <div id="result"></div>
+  </div>
+</section>
+
+<!-- VIDEOS -->
+<section id="vVideos" class="view" hidden>
+  <div class="row between"><h2>Tus videos</h2><button id="bReload" class="ghost small">Actualizar</button></div>
+  <div id="list"></div>
+</section>
+
+<!-- PANEL -->
+<section id="vPanel" class="view" hidden>
+  <h2>Panel</h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="card">
+    <h3>Costos reales</h3>
+    <table><tbody>
+      <tr><td>Guion: Workers AI (cuota gratis diaria)</td><td class="n">USD 0</td></tr>
+      <tr><td>App y API: Cloudflare Workers Free</td><td class="n">USD 0</td></tr>
+      <tr><td>Voz Kokoro + FFmpeg en GitHub Actions (repo público)</td><td class="n">USD 0</td></tr>
+      <tr><td>Videos guardados en GitHub Releases</td><td class="n">USD 0</td></tr>
+      <tr><th>Total adicional</th><th class="n">USD 0</th></tr>
+    </tbody></table>
+    <p class="note">Si se agota la cuota diaria de IA, el guion vuelve a estar disponible a las 21:00 (00:00 UTC). No se cobra nada: simplemente falla hasta el reinicio.</p>
+  </div>
+  <div class="card">
+    <h3>Dispositivos con acceso</h3>
+    <div id="devices" class="muted">—</div>
+    <button id="bAddDevice" class="ghost small">Sumar este dispositivo</button>
+  </div>
+</section>
+
+<nav class="tabs" id="tabs" hidden>
+  <button data-v="vCrear" class="on">Crear</button><button data-v="vVideos">Videos</button><button data-v="vPanel">Panel</button>
+</nav>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
