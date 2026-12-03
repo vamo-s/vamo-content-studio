@@ -191,33 +191,43 @@ function aiText(out) {
   if (typeof out.response === 'string') return out.response;
   if (out.response && typeof out.response === 'object') return out.response;
   const c = out.choices?.[0]?.message?.content;
+  if (Array.isArray(c)) return c.map(x => x.text || '').join('');
   if (c) return c;
   if (typeof out.output_text === 'string') return out.output_text;
   return typeof out === 'string' ? out : JSON.stringify(out);
 }
-async function askAI(env, system, user, maxTokens = 1400) {
-  if (env.AI_MOCK === '1') return { data: extractJSON(MOCK_AI), model: 'mock' }; // solo en pruebas locales
+async function askAI(env, system, user, maxTokens = 1400, accept = d => d) {
+  if (env.AI_MOCK === '1') return { data: accept(extractJSON(MOCK_AI)), model: 'mock' }; // solo en pruebas locales
   if (!env.AI) throw new Error('Workers AI no está vinculado');
-  let last;
+  const fails = [];
   for (const model of AI_MODELS) {
+    let raw = '';
     try {
       const out = await env.AI.run(model, {
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        max_tokens: maxTokens, temperature: 0.8,
+        max_tokens: maxTokens, temperature: 0.7,
       });
-      return { data: extractJSON(aiText(out)), model };
-    } catch (e) { last = e; }
+      raw = aiText(out);
+      return { data: accept(extractJSON(raw)), model };
+    } catch (e) {
+      const snip = (typeof raw === 'string' ? raw : JSON.stringify(raw)).slice(0, 160).replace(/\s+/g, ' ');
+      fails.push(`${model.split('/').pop()}: ${e.message}${snip ? ' [' + snip + ']' : ''}`);
+    }
   }
-  throw new Error('IA no disponible: ' + (last && last.message));
+  throw new Error('La IA no devolvió un guion usable. ' + fails.join(' | '));
 }
 
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 export function validateScript(d) {
   if (!d || typeof d !== 'object') throw new Error('Guion inválido');
-  const scenes = (Array.isArray(d.scenes) ? d.scenes : []).slice(0, 10).map(s => ({
-    headline: clean(s.headline, 60), mark: clean(s.mark, 6), text: clean(s.text, 400),
+  if (d.script && typeof d.script === 'object') d = { ...d.script, ...d };
+  const list = [d.scenes, d.escenas, d.Scenes, d.script?.scenes].find(Array.isArray) || [];
+  const scenes = list.slice(0, 10).map(s => typeof s === 'string' ? { text: s } : (s || {})).map(s => ({
+    headline: clean(s.headline ?? s.titular ?? s.title ?? s.titulo, 60),
+    mark: clean(s.mark ?? s.marca, 6),
+    text: clean(s.text ?? s.texto ?? s.narration ?? s.narracion ?? s['narración'] ?? s.voiceover ?? s.voz ?? s.script, 400),
   })).filter(s => s.text);
-  const title = clean(d.title || d.topic, 100);
+  const title = clean(d.title || d.titulo || d['título'] || d.topic, 100);
   if (!title) throw new Error('Falta el título');
   if (!scenes.length) throw new Error('El guion no tiene escenas');
   let tags = Array.isArray(d.hashtags) ? d.hashtags : String(d.hashtags || '').split(/\s+/);
@@ -241,15 +251,16 @@ Escribí ${n} escenas: la primera es un gancho fuerte; la última, un cierre que
 Formato exacto:
 {"title":"título atractivo, máx 70 caracteres","scenes":[{"headline":"máx 4 palabras","mark":"número o palabra corta opcional","text":"1 a 3 oraciones narradas"}],"description":"2 o 3 oraciones para la publicación","hashtags":["#...", "... 5 a 8 hashtags"]}
 Sin emojis.`;
-  const { data, model } = await askAI(env, SYS, user);
-  return validateScript({ ...data, topic, source: `Workers AI (${model.split('/').pop()})` });
+  const { data, model } = await askAI(env, SYS, user, 2500, d => validateScript({ ...d, topic }));
+  return { ...data, source: `Workers AI (${model.split('/').pop()})` };
 }
 
 async function genIdeas(env, body) {
   const topic = clean(body.topic, 200);
   if (topic.length < 3) throw new Error('Escribí una temática');
   const { data, model } = await askAI(env, SYS,
-    `Tema: "${topic}". Proponé 5 ángulos distintos para videos cortos. Formato: {"ideas":[{"titulo":"...","angulo":"qué lo hace distinto","monetizacion":"cómo podría monetizarse"}]}`, 900);
+    `Tema: "${topic}". Proponé 5 ángulos distintos para videos cortos. Formato: {"ideas":[{"titulo":"...","angulo":"qué lo hace distinto","monetizacion":"cómo podría monetizarse"}]}`, 900,
+    d => { if (!Array.isArray(d.ideas) || !d.ideas.length) throw new Error('sin ideas'); return d; });
   const ideas = (data.ideas || []).slice(0, 6).map(i => ({ titulo: clean(i.titulo, 100), angulo: clean(i.angulo, 200), monetizacion: clean(i.monetizacion, 160) })).filter(i => i.titulo);
   return { ideas, model };
 }
