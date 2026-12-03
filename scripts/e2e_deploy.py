@@ -43,7 +43,7 @@ print(st, d)
 assert st == 200 and d.get("kv") and d.get("ai") and d.get("ghToken") and d.get("ghWorkflow") == 200, "Configuración incompleta"
 
 step("Sin llave -> 401")
-req = urllib.request.Request(BASE + "/api/jobs")
+req = urllib.request.Request(BASE + "/api/jobs", headers={"user-agent": "vamo-e2e"})
 try:
     urllib.request.urlopen(req, timeout=30)
     raise SystemExit("ERROR: /api/jobs respondió sin autenticación")
