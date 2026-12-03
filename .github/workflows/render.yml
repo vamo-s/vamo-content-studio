@@ -23,7 +23,8 @@ jobs:
   render:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (contains(github.event.issue.labels.*.name, 'render') &&
+      ((contains(github.event.issue.labels.*.name, 'render') ||
+        (github.event.action == 'opened' && startsWith(github.event.issue.title, 'Render:'))) &&
        github.event.issue.author_association == 'OWNER' &&
        github.event.issue.state == 'open')
     runs-on: ubuntu-latest

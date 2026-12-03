@@ -55,8 +55,7 @@ python -m pytest -q
 ## Puesta en marcha en GitHub (una vez, requiere autorización de Juan)
 
 1. Repo **público** `vamo-s/vamo-content-studio` con este código.
-2. Crear la etiqueta `render` (Issues → Labels).
-3. Settings → Actions → General → Workflow permissions: *Read and write*.
+2. Nada más: el workflow se dispara con issues cuyo título empieza con `Render:` (o con la etiqueta `render`) y pide sus propios permisos.
 
 ## Límites y bloqueos conocidos
 
