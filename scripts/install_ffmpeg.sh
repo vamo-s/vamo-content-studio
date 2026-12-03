@@ -11,7 +11,7 @@ if ok; then ffmpeg -version | head -1; exit 0; fi
 sudo rm -f /var/lib/man-db/auto-update
 if ls "$DEBS"/*.deb >/dev/null 2>&1; then
   echo "Instalando desde caché ($(ls "$DEBS"/*.deb | wc -l) paquetes)"
-  sudo -E timeout 300 apt-get install -y -q --no-install-recommends --no-download "$DEBS"/*.deb 2>&1 | tail -15 && ok && { ffmpeg -version | head -1; exit 0; }
+  sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 timeout 300 dpkg -i "$DEBS"/*.deb 2>&1 | tail -8 && ok && { ffmpeg -version | head -1; exit 0; }
   echo "La caché no sirvió para esta imagen; se descarga de nuevo"
   rm -rf "$DEBS"
 fi
@@ -20,9 +20,9 @@ APT=(-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeo
 SRC=/etc/apt/sources.list.d/ubuntu.sources; [ -f "$SRC" ] || SRC=/etc/apt/sources.list
 for i in 1 2 3; do
   echo "Descarga, intento $i"
-  if sudo -E timeout 420 apt-get "${APT[@]}" install -y -q --no-install-recommends --download-only ffmpeg; then
-    sudo chown -R "$USER" "$DEBS"; rm -f "$DEBS"/lock; rm -rf "$DEBS"/partial
-    if sudo -E timeout 300 apt-get install -y -q --no-install-recommends --no-download "$DEBS"/*.deb 2>&1 | tail -15 && ok; then
+  if sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 timeout 420 apt-get "${APT[@]}" install -y -q --no-install-recommends --download-only ffmpeg; then
+    sudo chown -R "$USER" "$DEBS"; rm -f "$DEBS"/lock; rm -rf "$DEBS"/partial; ls "$DEBS"/*.deb | wc -l
+    if sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 timeout 300 dpkg -i "$DEBS"/*.deb 2>&1 | tail -8 && ok; then
       ffmpeg -version | head -1; exit 0
     fi
   fi
