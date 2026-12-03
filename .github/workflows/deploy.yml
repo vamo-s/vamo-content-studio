@@ -86,7 +86,7 @@ jobs:
       - name: Prueba de punta a punta (IA real + render real + descarga)
         if: github.event_name == 'push' || inputs.e2e
         run: |
-          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null
+          bash scripts/install_ffmpeg.sh
           python3 scripts/e2e_deploy.py "${{ steps.cf.outputs.url }}"
 
       - name: Rotar la llave de prueba

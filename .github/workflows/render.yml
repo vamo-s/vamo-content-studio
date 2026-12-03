@@ -47,8 +47,9 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Dependencias del sistema
-        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: FFmpeg
+        timeout-minutes: 15
+        run: bash scripts/install_ffmpeg.sh
 
       - name: Dependencias Python
         run: pip install -r requirements.txt
