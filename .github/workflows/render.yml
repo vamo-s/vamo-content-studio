@@ -10,7 +10,10 @@ on:
     inputs:
       topic:
         description: "Temática (usa guion de plantilla)"
-        required: true
+        required: false
+      script:
+        description: "Ruta a un guion JSON del repo (ej. examples/demo.json)"
+        required: false
 
 permissions:
   contents: write
@@ -60,8 +63,11 @@ jobs:
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
           TOPIC: ${{ github.event.inputs.topic }}
+          SCRIPT: ${{ github.event.inputs.script }}
         run: |
-          if [ -n "$TOPIC" ]; then
+          if [ -n "$SCRIPT" ]; then
+            python -m studio.render --script "$SCRIPT" --out out | tee result.log
+          elif [ -n "$TOPIC" ]; then
             python -m studio.render --topic "$TOPIC" --out out | tee result.log
           else
             printf '%s' "$ISSUE_BODY" > issue.md
