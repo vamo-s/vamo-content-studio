@@ -1,0 +1,108 @@
+name: Render de video
+
+# Un issue con la etiqueta "render", abierto por el dueño del repo, dispara el
+# render. El guion viaja en el cuerpo del issue (bloque ```json). Sin tokens
+# personales: usa el GITHUB_TOKEN efímero del propio workflow.
+on:
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Temática (usa guion de plantilla)"
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: render-${{ github.event.issue.number || github.run_id }}
+
+jobs:
+  render:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.issue.labels.*.name, 'render') &&
+       github.event.issue.author_association == 'OWNER' &&
+       github.event.issue.state == 'open')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Dependencias del sistema
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+
+      - name: Dependencias Python
+        run: pip install -r requirements.txt
+
+      - name: Cache de modelos de voz
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: kokoro-v1.0
+
+      - name: Descargar modelos (si no están en cache)
+        run: bash scripts/fetch_models.sh
+
+      - name: Pruebas
+        run: python -m pytest -q -k "not real_render"
+
+      - name: Render
+        id: render
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          TOPIC: ${{ github.event.inputs.topic }}
+        run: |
+          if [ -n "$TOPIC" ]; then
+            python -m studio.render --topic "$TOPIC" --out out | tee result.log
+          else
+            printf '%s' "$ISSUE_BODY" > issue.md
+            python -m studio.render --issue-body issue.md --out out | tee result.log
+          fi
+          dir=$(ls -d out/*/ | head -1)
+          echo "dir=${dir%/}" >> "$GITHUB_OUTPUT"
+          echo "slug=$(basename "$dir")" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar archivos en un Release (no publica en redes)
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIR: ${{ steps.render.outputs.dir }}
+          SLUG: ${{ steps.render.outputs.slug }}
+        run: |
+          title=$(python -c "import json;print(json.load(open('$DIR/metadata.json'))['title'])")
+          python scripts/release_notes.py "$DIR/metadata.json" > notes.md
+          gh release create "video-$SLUG" "$DIR/video.mp4" "$DIR/portada.jpg" "$DIR/subtitulos.srt" "$DIR/metadata.json" \
+            --title "$title" --notes-file notes.md
+          echo "url=https://github.com/${GITHUB_REPOSITORY}/releases/download/video-$SLUG/video.mp4" >> "$GITHUB_OUTPUT"
+          echo "page=https://github.com/${GITHUB_REPOSITORY}/releases/tag/video-$SLUG" >> "$GITHUB_OUTPUT"
+
+      - name: Avisar en el issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.issue.number }}
+          URL: ${{ steps.rel.outputs.url }}
+          PAGE: ${{ steps.rel.outputs.page }}
+        run: |
+          gh issue comment "$N" --body "✅ Video listo: $URL
+
+          Título, descripción y hashtags: $PAGE
+          Costo: USD 0 (runner estándar en repo público). No se publicó en ninguna red."
+          gh issue close "$N"
+
+      - name: Avisar error
+        if: failure() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.issue.number }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$N" --body "❌ El render falló. Detalle: $RUN"

@@ -1,0 +1,31 @@
+{
+  "topic": "errores comunes al armar un home office",
+  "title": "3 errores que arruinan tu home office",
+  "source": "Claude (Comité VAMO) - guion original",
+  "voice": "em_alex",
+  "speed": 1.05,
+  "scenes": [
+    {
+      "headline": "3 errores de home office",
+      "text": "Si trabajás desde tu casa y terminás el día con la espalda destruida, seguramente estás cometiendo alguno de estos tres errores."
+    },
+    {
+      "headline": "Error 1: la altura",
+      "text": "Error número uno: la pantalla demasiado baja. El borde de arriba del monitor tiene que quedar a la altura de tus ojos. Si mirás hacia abajo todo el día, tu cuello lo paga."
+    },
+    {
+      "headline": "Error 2: la silla",
+      "text": "Error número dos: pies en el aire. Si no apoyás los pies completos en el piso, usá un apoyapiés. Hasta una caja firme sirve para empezar."
+    },
+    {
+      "headline": "Error 3: la luz",
+      "text": "Error número tres: la ventana atrás de la pantalla. El contraste te cansa la vista. Ubicá el escritorio de costado a la luz natural."
+    },
+    {
+      "headline": "Probalo hoy", "mark": "HOY",
+      "text": "Corregí uno solo de estos errores esta semana y vas a notar la diferencia. Guardá este video y seguinos para más ideas de home office."
+    }
+  ],
+  "description": "Tres ajustes simples para trabajar desde casa sin terminar con dolor de espalda: altura de la pantalla, apoyo de los pies y ubicación respecto a la luz. Guardalo para armar tu espacio.",
+  "hashtags": ["#homeoffice", "#ergonomia", "#teletrabajo", "#productividad", "#escritorio", "#tipsdetrabajo", "#argentina"]
+}
